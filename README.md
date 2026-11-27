@@ -252,7 +252,6 @@ flowchart TB
 | [アップデート手順](docs/update.md) | 既存環境の更新方法 |
 | [blueprint](docs/blueprint.md) | 企画・設計の全体像 |
 | [データベース設計書](docs/database-schema.md) | DynamoDB のテーブル設計 |
-| [リリースノートのテンプレート](docs/release-notes-template.md) | リリース時の記載フォーマット |
 | [配布用 WSL イメージの作成・リリース](docs/wsl.md) | 配布物の作り方（開発者向け） |
 
 ## 開発について
