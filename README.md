@@ -112,52 +112,48 @@ foreach ($data['items'] as $item) {
 
 ## はじめかた
 
-### A. WSL イメージを使う（はじめての人向け・推奨）
+必要なもの: **Node.js 24 系**と **Docker**（Step 1b のコンテナビルドで使用）。macOS / Linux / Windows（WSL2）で動きます。
 
-必要なツール（Node.js / Docker / AWS CLI）とアプリ本体が入った WSL イメージを配布しています。
+### 1. リポジトリを取得して依存関係をインストール
 
-1. [最新の WSL イメージ](https://github.com/okamoto53515606/newcleus/releases/latest/download/newcleus-latest.tar.gz) をダウンロード
-2. PowerShell でインポート
-   ```powershell
-   wsl --import newcleus C:\wsl\newcleus C:\Users\<あなたのユーザー名>\Downloads\newcleus-latest.tar.gz --version 2
-   ```
-3. セットアップ画面を起動
-   ```powershell
-   wsl -d newcleus -u ubuntu -- bash -i /home/ubuntu/newcleus/setup/start.sh
-   ```
-4. `http://localhost:3001` を開き、画面の指示に従って AWS キーの入力 → 管理者作成 → CDK デプロイ
+```bash
+git clone https://github.com/okamoto53515606/newcleus.git
+cd newcleus
+cp env_template.txt .env    # AWS キー・テーブル名・Cognito 設定の入れ物（Step 0 以降で書き込まれる）
+npm install
+(cd setup && npm install)
+```
+
+### 2. セットアップ画面を起動して AWS を構築
+
+```bash
+(cd setup && npm run build)   # 初回と更新後は再ビルドが必要
+bash setup/start.sh           # → http://localhost:3001
+```
+
+`http://localhost:3001` を開き、画面の指示に従って **AWS キーの入力 → 管理者作成 → CDK デプロイ** を進めます（CDK デプロイを含めて 30〜60 分が目安です）。
 
 <p align="center">
   <img src="docs/images/setup-1b-deploy.png" width="640" alt="セットアップ画面（Step 1b: CDK デプロイ）">
 </p>
 
-くわしくは [セットアップ手順書](docs/setup1.md) を参照してください（CDK デプロイを含めて 30〜60 分が目安です）。
+くわしくは [セットアップ手順書](docs/setup1.md) を参照してください。
 
-### B. ソースから動かす（開発者向け）
+### 3. 管理画面をローカルで開発する（任意）
 
 ```bash
-git clone https://github.com/okamoto53515606/newcleus.git
-cd newcleus
-cp env_template.txt .env    # AWS キー・テーブル名・Cognito 設定を記入
-npm install
 npm run dev                 # 管理画面 http://localhost:9002
 ```
 
 インフラ（Cognito / DynamoDB / S3 / Lambda / CloudFront）は `cdk/` で管理しています。AWS リソースが未作成の場合は、セットアップ画面（`setup/`、ポート 3001）からデプロイするのが最短です。
 
-```bash
-cd setup
-npm install
-npm run dev                 # → http://localhost:3001
-```
-
 > セットアップ画面はリポジトリ直下の `.env`（`setup/` の親ディレクトリ）を読み書きします。Cognito の値は `.env` が正で、`cdk/bin/newcleus.ts` は `--context` 未指定時に `.env` から補完します。
 
 ## アップデート
 
-既存環境（配布イメージ・ソースからのどちらでも）を新しい版に更新する手順です。配布イメージを使っている場合、**イメージの取り込み直しは不要**です。WSL 内でアプリを差し替え、セットアップ画面から再デプロイします。
+既存環境を新しい版に更新する手順です。アプリを差し替えて、セットアップ画面から再デプロイします。
 
-1. WSL 内で最新のアプリに差し替える（`.env` と `setup/setup-state.json` は自動で引き継ぎ、旧ツリーは `~/newcleus.old-*` に退避されます）
+1. リポジトリ内で最新のアプリに差し替える（`.env` と `setup/setup-state.json` は自動で引き継ぎ、旧ツリーは `~/newcleus.old-*` に退避されます）
    ```bash
    (
      set -euo pipefail
@@ -168,8 +164,8 @@ npm run dev                 # → http://localhost:3001
    )
    ```
 2. セットアップ画面を起動し、`setup1b` →「CDK デプロイを実行（サイト公開）」を押す
-   ```powershell
-   wsl -d newcleus -u ubuntu -- bash -i /home/ubuntu/newcleus/setup/start.sh
+   ```bash
+   bash ~/newcleus/setup/start.sh
    ```
 3. 管理画面サイドバー下部のバージョンが新しい `vX.Y.Z` になっていることを確認
 
@@ -248,11 +244,10 @@ flowchart TB
 
 | ドキュメント | 内容 |
 | --- | --- |
-| [セットアップ手順書](docs/setup1.md) | WSL イメージの import から AWS デプロイまで |
+| [セットアップ手順書](docs/setup1.md) | セットアップ画面の起動から AWS デプロイまで |
 | [アップデート手順](docs/update.md) | 既存環境の更新方法 |
 | [blueprint](docs/blueprint.md) | 企画・設計の全体像 |
 | [データベース設計書](docs/database-schema.md) | DynamoDB のテーブル設計 |
-| [配布用 WSL イメージの作成・リリース](docs/wsl.md) | 配布物の作り方（開発者向け） |
 
 ## 開発について
 

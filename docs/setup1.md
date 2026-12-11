@@ -2,80 +2,68 @@
 
 > **このパートのゴール:** AWS アカウントを準備し、CloudFront ドメイン（`xxx.cloudfront.net`）で管理画面を公開する。
 
-セットアップ画面は配布用 WSL イメージを起動すると `http://localhost:3001` で開きます。下記「事前準備」でWSLからセットアップ画面を起動してから Step 0 以降に進んでください。
+セットアップ画面（`setup/`）は、AWS の構築をブラウザから行うローカル Web アプリです。下記「事前準備」でセットアップ画面を起動してから Step 0 以降に進んでください。
 
 ---
 
 ## 事前準備 — セットアップ画面を起動する
 
-### セットアップ画面の動作環境
+### 動作環境
+
+Node.js と Docker が動く環境であれば OS を問いません（macOS / Linux / Windows の WSL2）。
 
 | 項目 | 要件 |
 |---|---|
-| OS | Windows 11（64bit） |
-| CPU | x64（仮想化支援機能が有効） |
-| メモリ | 8 GB 以上推奨（4 GB でも可。WSL2 による追加消費あり） |
-| ディスク空き | 10 GB 以上（DL 中約 1.5 GB、VHDX 展開後数 GB） |
-| ネットワーク | GitHub Releases へアクセス可能（初回のみ。以降はオフラインで起動可） |
+| OS | macOS 13 以上 / Linux（Ubuntu 22.04 以上など）/ Windows は WSL2 上の Ubuntu |
+| CPU | x64 または arm64 |
+| Node.js | 24 系（`node -v` で確認） |
+| Docker | Docker Desktop または Docker Engine（`docker info` が成功すること。Step 1b のコンテナビルドで使用） |
+| メモリ | 8 GB 以上推奨（4 GB でも可） |
+| ディスク空き | 5 GB 以上（Docker イメージのビルド用） |
+| ネットワーク | GitHub / npm レジストリ / AWS API へアクセス可能 |
 | ポート | TCP `3001` がローカルで利用可能であること |
-| 権限 | 管理者権限必要 |
 
-## WSL イメージのインポートとセットアップ画面の起動
-
-### 1. WSL イメージをダウンロードする
-
-以下の URL から `newcleus-latest.tar.gz` をダウンロードします。
-
-```
-https://github.com/okamoto53515606/newcleus/releases/latest/download/newcleus-latest.tar.gz
-```
-
-ブラウザで開くかリンクを右クリックして「名前を付けて保存」。ここでは `C:\Users\<あなたのユーザー名>\Downloads\newcleus-latest.tar.gz` に保存したとします。
-
-> **why:** ファイルサイズは約 1.5 GB です。モバイル回線では時間がかかります。Wi-Fi 環境でどうぞ。
+> **why:** 専用のインストーラーは使わない。リポジトリを取得して `setup/start.sh` で起動するだけにすることで、どの OS でも同じ手順・同じセットアップ画面で AWS を構築できる。
 
 ---
 
-### 2. WSL 2 を有効化する
+## セットアップ画面の起動
 
-PowerShell を**管理者権限**で開き、以下を実行します（初回のみ）。
+### 1. リポジトリを取得する
 
-```powershell
-wsl --install --no-distribution
+```bash
+git clone https://github.com/okamoto53515606/newcleus.git
+cd newcleus
 ```
 
-再起動を求められたら再起動してください。すでに WSL 2 が有効な場合はスキップできます。
+> 以降のコマンドはすべてこのディレクトリ（リポジトリ直下）で実行します。
 
 ---
 
-### 3. WSL イメージをインポートする
+### 2. 依存関係をインストールする
 
-PowerShell（管理者不要）で実行します。`<あなたのユーザー名>` を自分のユーザー名に置き換えてください。
-
-```powershell
-# インポート先フォルダを作成（任意のパスで OK）
-New-Item -ItemType Directory -Force -Path "C:\wsl\newcleus"
-
-# インポート実行（数分かかります）
-wsl --import newcleus C:\wsl\newcleus C:\Users\<あなたのユーザー名>\Downloads\newcleus-latest.tar.gz --version 2
+```bash
+npm install
+(cd setup && npm install)
 ```
 
-完了したら以下で確認：
+---
 
-```powershell
-wsl --list --verbose
+### 3. `.env` を用意する
+
+```bash
+cp env_template.txt .env
 ```
 
-`newcleus` が `Running` または `Stopped` で一覧に出れば成功です。
+> **why:** セットアップ画面は `setup/` ではなく**リポジトリ直下**の `.env` を読み書きする。Step 0 以降で入力した AWS キー・Cognito 設定はこのファイルに保存される。
 
 ---
 
 ### 4. セットアップ画面を起動する
 
-PowerShell から以下を実行します：
-
-```powershell
-wsl -d newcleus -u ubuntu -- bash -i /home/ubuntu/newcleus/setup/start.sh
+```bash
+(cd setup && npm run build)   # 初回と更新後は再ビルドが必要
+bash setup/start.sh
 ```
 
 しばらく待つと以下のようなログが表示されます：
@@ -84,6 +72,8 @@ wsl -d newcleus -u ubuntu -- bash -i /home/ubuntu/newcleus/setup/start.sh
 ▲ Next.js 16.x.x
 - Local: http://localhost:3001
 ```
+
+> `npm run build` を忘れると、配信するビルド済み成果物が無いため起動に失敗します。
 
 ---
 
@@ -97,7 +87,7 @@ http://localhost:3001
 
 setup0 画面が表示されたら準備完了です。以下の「Step 0」から作業を開始してください。
 
-> **セットアップ画面を停止するには:** PowerShell で `Ctrl+C` を押します。次回起動も同じ Step 4 のコマンドで再開できます（途中から再開できます）。
+> **セットアップ画面を停止するには:** 起動したターミナルで `Ctrl+C` を押します。次回起動も同じ Step 4 のコマンドで再開できます（途中から再開できます）。
 
 ---
 
@@ -117,7 +107,7 @@ setup0 画面が表示されたら準備完了です。以下の「Step 0」か�
 1. **左サイドバーで押せるリンクは「進めるところまで」** です。完了済みは緑チェック、現在地は青、ロック中はグレーアウト。グレーは前のステップが完了するまで開きません。
 2. **完了したのに次のステップがグレーのまま** のときは、**ブラウザをリロード**（F5）すれば押せるようになります。
    > **why:** Next.js 16 のキャッシュ仕様で、進捗 API のレスポンスがブラウザに残ることがあります。修正済み（v2.0.x 以降）ですが、念のため知っておいてください。
-3. **作業値は WSL 内 `~/newcleus/setup/setup-state.json` に保存** されます。WSL を停止しても続きから再開できます。
+3. **作業値は `setup/setup-state.json` に保存** されます。セットアップ画面を停止しても続きから再開できます。
 
 ---
 
@@ -142,12 +132,7 @@ setup0 画面が表示されたら準備完了です。以下の「Step 0」か�
 4. **「次のステップへ進む（Step 1a）→」** で進む。
 
 > **ネットワークエラーが出る場合（DNS 名前解決の不具合）:**  
-> WSL2 の DNS 設定が不正な状態になると、`git pull` や AWS API 呼び出しが失敗することがあります。  
-> PowerShell から下記コマンドを実行し、DNS を `8.8.8.8` に書き換えてから再試行してください。
->
-> ```powershell
-> wsl -d newcleus -u ubuntu -- bash -c "echo 'nameserver 8.8.8.8' | sudo tee /etc/resolv.conf"
-> ```
+> `git pull` や AWS API 呼び出しが `ENOTFOUND` などで失敗するときは、OS の DNS・プロキシ設定を確認してください。Docker を使う場合は Docker Desktop / Docker Engine の DNS 設定も対象です。コンテナ内から解決できない場合は、Docker の DNS に `8.8.8.8` を設定して再試行してください。
 
 ---
 
@@ -182,8 +167,8 @@ setup0 画面が表示されたら準備完了です。以下の「Step 0」か�
 
 ### 事前確認
 
-- WSL 内で **Docker daemon が起動している** こと（`docker info` が成功すること）。
-- WSL の **DNS が正常に引ける** こと（`getaddrinfo ENOTFOUND` が出る場合は再実行で大抵直ります。）
+- **Docker daemon が起動している** こと（`docker info` が成功すること）。
+- **DNS が正常に引ける** こと（`getaddrinfo ENOTFOUND` が出る場合は再実行で大抵直ります。）
 
 ### 画面操作
 

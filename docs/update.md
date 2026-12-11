@@ -1,12 +1,12 @@
 # newcleus のアップデート手順（既存ユーザー向け）
 
-> **why:** 配布している WSL イメージは「ツール一式 + ビルド済みのセットアップ画面」を固めたもの。受け取り側は `http://localhost:3001` のセットアップ画面から操作する前提なので、アップデートも画面操作で完結させる必要がある。一方で「どの変更がどこまで反映されるか」を先に決めておかないと、「デプロイしたのに反映されない」「コード 1 行の修正のために 30〜60 分待たされる」という取り違えが起きる。
+> **why:** newcleus は各自のマシン上でリポジトリを取得して動かし、`http://localhost:3001` のセットアップ画面から AWS を構築する。アップデートも画面操作で完結させる必要があるため、「どの変更がどこまで反映されるか」を先に決めておかないと、「デプロイしたのに反映されない」「コード 1 行の修正のために 30〜60 分待たされる」という取り違えが起きる。
 
-> このドキュメントは配布物内の `~/newcleus/docs/update.md` でも読める（`docs/` を含めて配布したイメージの場合）。開発者向けの詳細（CDK の構成、`.env` の各キーの意味）は `docs/blueprint.md` / `docs/setup1.md` を参照する。
+> 開発者向けの詳細（CDK の構成、`.env` の各キーの意味）は `docs/blueprint.md` / `docs/setup1.md` を参照する。
 
 ---
 
-## 1. 前提 — 配布物の中身と、更新時に壊してはいけないもの
+## 1. 前提 — リポジトリの中身と、更新時に壊してはいけないもの
 
 | パス | 中身 | 更新時の扱い |
 |---|---|---|
@@ -45,9 +45,7 @@
 
 ## 3. ファイルを新しくする手順
 
-### 3-1. WSL 内で差し替える（推奨）
-
-配布イメージには `docs/` が入っているため、この手順書は `~/newcleus/docs/update.md` でも読める。
+### 3-1. `fetch-app.sh` で差し替える（推奨）
 
 手元のスクリプトが古いと、修正済みの挙動（旧ツリーの退避・`.env` の引き継ぎ・ビルド検証）が効かない。そのため**毎回 GitHub から最新を取得してから実行する**。取得に失敗した場合はそこで停止し、古いスクリプトでは続行しない。
 
@@ -61,7 +59,7 @@
 )
 ```
 
-- `( ... )` はサブシェルなので、途中で失敗しても WSL のシェル自体は閉じない（終了コードは `echo $?` で確認できる）
+- `( ... )` はサブシェルなので、途中で失敗してもシェル自体は閉じない（終了コードは `echo $?` で確認できる）
 - `--dir` は必須。スクリプトが `/tmp` にあるため、対象を自分の位置から決められない
 - 確認プロンプトを出さずに流す場合は `--yes`、タグを固定したい場合は `--ref v1.0.8`
 - スクリプトの実体は `setup/scripts/fetch-app.sh`。処理は「ダウンロード → レイアウト検証 → `prompt_history`/`test` の除去 → 旧ツリー退避 → `.env` / `setup-state.json` の引き継ぎ → `npm install` → `setup` の `next build` → `setup/.next/BUILD_ID` の存在確認」
@@ -75,9 +73,18 @@
 rm -rf ~/newcleus.old-*    # 動作確認後
 ```
 
-### 3-2. 新しい WSL イメージを取り込み直す（非推奨）
+### 3-2. git で手動更新する
 
-インストーラで新イメージを入れ直す方法。VHDX ごと入れ替わるため、**`.env` と `setup-state.json` は自動では引き継がれない**。事前に Windows 側へコピーし、取り込み後に戻す必要がある。手間とリスクが大きいので、通常は 3-1 を使う。
+`fetch-app.sh` を使わず、Git の操作だけで更新する場合の手順。`.env` と `setup/setup-state.json` は Git 管理外なので、そのまま残る。
+
+```bash
+cd ~/newcleus
+git pull --ff-only
+npm install
+(cd setup && npm install && npm run build)
+```
+
+> 依存の更新を含むリリースでは `npm install` が必須（ルートと `setup/` の両方）。`git pull` が衝突する場合はローカルの変更を退避してから実行する。
 
 ---
 
@@ -91,8 +98,8 @@ rm -rf ~/newcleus.old-*    # 動作確認後
 
 2. **セットアップ画面を起動し直す**
 
-   ```powershell
-   wsl -d newcleus -u ubuntu -- bash -i /home/ubuntu/newcleus/setup/start.sh
+   ```bash
+   bash ~/newcleus/setup/start.sh
    ```
 
    セットアップ画面自体にはバージョン表記が無い。`setup/.next` が再ビルドされたかは、次のコマンドでビルド日時を見る。
@@ -139,18 +146,18 @@ rm -rf ~/newcleus.old-*    # 動作確認後
 | `setup` を再ビルドしている | 画面が旧版のまま・新しい画面が出ない | `cd ~/newcleus/setup && npm install && npm run build` → セットアップ画面を再起動 |
 | 構造変更は `setup1b` で反映する | コードだけ差し替えても、新テーブルや新 Lambda が無く 500 になる | `setup1b` を実行する（差し替えだけでは AWS 側は変わらない） |
 | ルートの `aws-cdk`（CLI）と `aws-cdk-lib` の組が整合している | `setup1b` が `Cloud assembly schema version mismatch` / `This CDK CLI is not compatible with the CDK library` で停止する | ルートで `npm install` を実行して CLI を `package.json` の指定まで上げる（`node -e 'console.log(require("aws-cdk/package.json").version)'` で確認） |
-| 配布物は public リポジトリの tar から作る | `fetch-app.sh` の `curl` が 404/401 で止まる | リポジトリの公開設定と `--ref` を確認。private にする場合はトークン付き URL が必要 |
+| アプリの取得は public リポジトリの tar から行う | `fetch-app.sh` の `curl` が 404/401 で止まる | リポジトリの公開設定と `--ref` を確認。private にする場合はトークン付き URL が必要 |
 
 ---
 
 ## 6. リリースノートに書く型
 
-利用者に「何を押せばよいか」だけを伝える。CDK コマンドは書かない（利用者は WSL のセットアップ画面から操作する前提のため）。
+利用者に「何を押せばよいか」だけを伝える。CDK コマンドは書かない（利用者はセットアップ画面から操作する前提のため）。
 
 ```markdown
 ### アップデート手順（既存ユーザー）
 
-1. WSL 内でファイルを差し替える（`docs/update.md` 3-1）
+1. リポジトリ内でファイルを差し替える（`docs/update.md` 3-1）
 
    ```bash
    (
@@ -162,14 +169,12 @@ rm -rf ~/newcleus.old-*    # 動作確認後
    )
    ```
 
-2. セットアップ画面を起動し直す（`/home/ubuntu/newcleus/setup/start.sh`）
+2. セットアップ画面を起動し直す（`bash setup/start.sh`）
 3. セットアップ画面 → `setup1b` →「CDK デプロイを実行（サイト公開）」
    （ドキュメントのみのリリースではこの行を削除）
 4. 管理画面のサイドバー下部が vX.Y.Z になっていることを確認
 5. 公開サイトを開き直す（HTML はキャッシュされないため、キャッシュ削除は不要）
 ```
-
-> **配布側の確認:** リリース用イメージはインストーラの [build-wsl-image.ps1](https://github.com/okamoto53515606/homepage-v2-installer/blob/main/newcleus/build-wsl-image.ps1) が `fetch-app.sh --fresh --dist --yes` を実行して `setup` を**再ビルドしてから**エクスポートする（手順は [newcleus / README.md](https://github.com/okamoto53515606/homepage-v2-installer/blob/main/newcleus/README.md)、概要は [wsl.md](./wsl.md)）。
 
 ---
 
@@ -179,8 +184,8 @@ rm -rf ~/newcleus.old-*    # 動作確認後
 |---|---|
 | セットアップ画面は `next start` で配信する | `next dev` で配信する運用に変えるなら「`.next` 再ビルド必須」の記述（§1・§3-1・§4）が不要になる一方、起動が遅くなる |
 | CloudFront の default behavior は `CACHING_DISABLED` | キャッシュポリシーを変更したら、§4 に「キャッシュ削除」の手順と invalidation 用 API（現状未実装）が必要になる |
-| Node.js 24 系（`Dockerfile` も `node:24-alpine`） | 対応 Node を変更する場合は `fetch-app.sh` のバージョン警告、`docs/wsl.md` の nvm 手順、`Dockerfile` を同時に更新する |
+| Node.js 24 系（`Dockerfile` も `node:24-alpine`） | 対応 Node を変更する場合は `fetch-app.sh` のバージョン警告、`setup/start.sh` の起動方法、`Dockerfile` を同時に更新する |
 | Node.js のマイナー / パッチは固定しない（`node:24-alpine`） | バージョンを固定すると、セキュリティ更新（例: 2026-11-11 の v24.22.3）を再ビルドで取り込めず、Dockerfile の書き換え漏れが発生する。固定が必要になった場合は自動更新（Renovate 等）を併用する |
 | 高速更新（`/ops`）は未実装 | `/ops` を追加したら §2 の経路表を「コードのみ＝`/ops`」に書き換え、リリースノートの型（§6）も「押すボタン」を分けて書く |
-| 配布物は public リポジトリの tar から作る | private 化する場合は `fetch-app.sh` の取得方法（トークン / Releases のアセット）を変更する |
+| アプリの取得は public リポジトリの tar から行う | private 化する場合は `fetch-app.sh` の取得方法（トークン / Releases のアセット）を変更する |
 | `.env` に `COGNITO_*` / `CLOUDFRONT_DOMAIN` が揃っている | 欠けていると `setup1b` のデプロイ後もログインできない。`setup1a` からやり直す |

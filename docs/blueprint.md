@@ -81,7 +81,7 @@ homepage-v2 のベースがあるため開発コストを抑え、使用 AI モ�
 
 | 項目 | homepage-v2 | newcleus |
 |------|-------------|----------|
-| インストーラー | あり | なし（PowerShell から `wsl --import` → `setup/start.sh` で手動起動） |
+| インストーラー | あり | なし（リポジトリを取得して `setup/start.sh` で起動） |
 | CORS | 許可なし | 全て許可 |
 | CSP | あり | なし |
 | テスト・DAST | GitHub Actions + 定期 ZAP | なし |
@@ -342,7 +342,7 @@ foreach ($data['items'] as $item) {
 
 ## 8. 開発環境
 
-- **開発マシン:** WSL (Ubuntu 22)
+- **開発マシン:** Linux / macOS（Windows の場合は WSL2 上の Ubuntu）
 - **IDE:** VS Code + GitHub Copilot (Claude Sonnet 4.6)
 - **実行環境とデプロイ:** setup画面からCDKデプロイ（ローカル `next dev`）
 - **newcleusプロジェクト:** homepageとは**完全に別プロジェクト**を新規作成（一切干渉しない）

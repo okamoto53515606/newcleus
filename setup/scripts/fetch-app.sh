@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # =============================================================
-# fetch-app.sh — 配布 WSL イメージの「初回取得」と「更新」を 1 本にまとめる
+# fetch-app.sh — アプリの「初回取得」と「更新」を 1 本にまとめる
 #
 # why:
-#   docs/wsl.md（配布側のイメージ作成）と docs/update.md（利用者の更新）は
+#   docs/update.md（利用者の更新）の手順と、開発時に最新ソースを取り直す手順は
 #   「tar を取ってくる → 利用者に不要なファイルを削る → .env を用意する」
-#   という同じ手順を共有している。別々に保守すると片方だけ直して取り残されるため、
+#   という同じ処理を共有している。別々に保守すると片方だけ直して取り残されるため、
 #   差分（.env を新規作成するか引き継ぐか）だけをモードで表し、実装をここに集約する。
 #
 #   事故防止の要点:
@@ -19,8 +19,8 @@
 # 使い方:
 #   bash setup/scripts/fetch-app.sh                    # 自動判定（.env があれば update）
 #   bash setup/scripts/fetch-app.sh --update --build    # 既存環境の更新 + セットアップ再ビルド
-#   bash setup/scripts/fetch-app.sh --fresh --dist      # 配布イメージ作成用（ビルド + prune）
-#   bash setup/scripts/fetch-app.sh --ref v1.0.8 --yes  # タグ指定（既定は main）
+#   bash setup/scripts/fetch-app.sh --fresh --dist      # 同梱用にビルド + prune
+#   bash setup/scripts/fetch-app.sh --ref v1.0.10 --yes # タグ指定（既定は main）
 #
 # オプション:
 #   --fresh        新規扱い。.env は env_template.txt から作る
@@ -161,8 +161,8 @@ if [[ "${MODE}" == "fresh" && ! -f "${TMP}/new/env_template.txt" ]]; then
   exit 1
 fi
 
-# why: 配布イメージサイズ削減のため、利用者が触る必要のないファイルを除く。
-#      - docs/ は「更新方法」「WSL + VSCode での開発方法」を配布物内で読めるようにするため残す
+# why: 同梱サイズ削減のため、利用者が触る必要のないファイルを除く。
+#      - docs/ は「更新方法」などを同梱物内で読めるようにするため残す
 #      - scripts/ は package.json の npm scripts（seed 等）が参照しているため残す
 rm -rf "${TMP}/new/prompt_history"
 if [[ -d "${TMP}/new/test" ]]; then
@@ -242,7 +242,7 @@ if [[ "${DO_BUILD}" -eq 1 ]]; then
   fi
 
   if [[ "${DIST}" -eq 1 ]]; then
-    # why: ビルド後は devDependencies 不要。配布イメージのサイズを削る。
+    # why: ビルド後は devDependencies 不要。同梱物のサイズを削る。
     ( cd "${TARGET}/setup" && npm prune --production )
   fi
 else
