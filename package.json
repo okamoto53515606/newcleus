@@ -1,6 +1,6 @@
 {
   "name": "newcleus",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack -p 9002",
@@ -26,7 +26,7 @@
     "handlebars": "^4.7.10",
     "jose": "^6.2.17",
     "lucide-react": "^0.475.0",
-    "next": "^16.5.1",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
@@ -67,7 +67,7 @@
     "aws-cdk-lib": "^2.279.0",
     "constructs": "^10.8.1",
     "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
+    "eslint-config-next": "^16.5.3",
     "msw": "^2.15.0",
     "source-map-support": "^0.5.21",
     "tinymce": "^8.10.2",
